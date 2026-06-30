@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smartphone Permission Exploit Simulator — Cybersecurity Training</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg:        #08090d;
+  --panel:     #0e1018;
+  --panel2:    #13161f;
+  --border:    #1e2330;
+  --red:       #ff2244;
+  --red-dim:   #7a0f1f;
+  --red-dark:  #1a040a;
+  --amber:     #ff9900;
+  --amber-dim: #7a4500;
+  --amber-dark:#160b00;
+  --blue:      #00c2ff;
+  --blue-dim:  #005a7a;
+  --blue-dark: #001820;
+  --green:     #00e676;
+  --green-dim: #005a28;
+  --green-dark:#001a0c;
+  --purple:    #bf5aff;
+  --text:      #b0bec5;
+  --text-dim:  #3a4a5a;
+  --white:     #eceff1;
+  --mono: 'JetBrains Mono', 'Courier New', monospace;
+  --sans: 'Inter', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.06) 3px, rgba(0,0,0,0.06) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── HEADER ── */
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.header-left { display: flex; align-items: center; gap: 14px; }
+
+.shield-icon {
+  font-size: 26px;
+  filter: drop-shadow(0 0 8px var(--red));
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse { 0%,100%{filter:drop-shadow(0 0 8px var(--red));} 50%{filter:drop-shadow(0 0 20px var(--red));} }
+
+.h-title {
+  font-family: var(--mono);
+  font-size: clamp(13px, 2vw, 19px);
+  font-weight: 700;
+  color: var(--red);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 15px rgba(255,34,68,0.4);
+}
+
+.h-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.threat-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.tl-label { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em; }
+
+.tl-bar {
+  display: flex;
+  gap: 3px;
+}
+
+.tl-seg {
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.4s, box-shadow 0.4s;
+}
+
+.tl-seg.active-1 { background: var(--green);  box-shadow: 0 0 6px var(--green); }
+.tl-seg.active-2 { background: var(--amber);  box-shadow: 0 0 6px var(--amber); }
+.tl-seg.active-3 { background: var(--red);    box-shadow: 0 0 6px var(--red);   }
+
+.tl-text { font-weight: 700; min-width: 80px; }
+.tl-text.none   { color: var(--text-dim); }
+.tl-text.low    { color: var(--green); }
+.tl-text.medium { color: var(--amber); }
+.tl-text.high   { color: var(--red); text-shadow: 0 0 8px var(--red); }
+
+/* ── MAIN LAYOUT ── */
+.main-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  gap: 0;
+  min-height: calc(100vh - 60px - 42px);
+}
+
+/* ── LEFT: PERMISSION CONTROLS ── */
+.left-panel {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Permission card */
+.perm-card {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.perm-card.active-loc  { border-color: var(--blue);   box-shadow: 0 0 15px rgba(0,194,255,0.15); }
+.perm-card.active-cam  { border-color: var(--red);    box-shadow: 0 0 15px rgba(255,34,68,0.15); }
+.perm-card.active-con  { border-color: var(--amber);  box-shadow: 0 0 15px rgba(255,153,0,0.15); }
+
+.perm-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+.perm-header:hover { background: rgba(255,255,255,0.03); }
+
+.perm-icon { font-size: 22px; flex-shrink: 0; }
+
+.perm-info { flex: 1; }
+.perm-name { font-weight: 700; font-size: 13px; color: var(--white); }
+.perm-desc { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+
+/* Toggle switch */
+.toggle-wrap { flex-shrink: 0; }
+
+.toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.toggle input { opacity: 0; width: 0; height: 0; }
+
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: #1e2330;
+  border-radius: 12px;
+  transition: background 0.3s;
+  border: 1px solid var(--border);
+}
+
+.toggle input:checked ~ .toggle-track { background: var(--red-dim); border-color: var(--red); }
+.perm-card.active-loc .toggle input:checked ~ .toggle-track { background: var(--blue-dim); border-color: var(--blue); }
+.perm-card.active-con .toggle input:checked ~ .toggle-track { background: var(--amber-dim); border-color: var(--amber); }
+
+.toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: transform 0.3s, background 0.3s;
+}
+
+.toggle input:checked ~ .toggle-track .toggle-thumb {
+  transform: translateX(20px);
+  background: var(--white);
+}
+
+/* Risk tags under each perm card */
+.perm-risks {
+  padding: 0 14px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.risk-tag {
+  font-size: 9px;
+  font-family: var(--mono);
+  padding: 2px 7px;
+  border-radius: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.risk-tag.loc { background: var(--blue-dark); color: var(--blue); border: 1px solid var(--blue-dim); }
+.risk-tag.cam { background: var(--red-dark);  color: var(--red);  border: 1px solid var(--red-dim); }
+.risk-tag.con { background: var(--amber-dark);color: var(--amber);border: 1px solid var(--amber-dim); }
+
+/* Kill switch */
+.btn-kill {
+  background: var(--red-dark);
+  color: var(--red);
+  border: 1px solid var(--red-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-align: center;
+  width: 100%;
+  transition: all 0.15s;
+  margin-top: auto;
+}
+.btn-kill:hover { background: var(--red-dim); box-shadow: 0 0 12px rgba(255,34,68,0.3); }
+
+.btn-enable-all {
+  background: var(--amber-dark);
+  color: var(--amber);
+  border: 1px solid var(--amber-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-align: center;
+  width: 100%;
+  transition: all 0.15s;
+}
+.btn-enable-all:hover { background: var(--amber-dim); }
+
+/* ── CENTRE: PHONE + ATTACK VIZ ── */
+.centre-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 20px;
+  gap: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Phone mockup */
+.phone-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.phone {
+  width: 180px;
+  height: 340px;
+  background: linear-gradient(160deg, #1a1e28 0%, #0e1018 100%);
+  border-radius: 28px;
+  border: 2px solid #2a3040;
+  position: relative;
+  box-shadow: 0 0 40px rgba(0,0,0,0.8), inset 0 0 20px rgba(0,0,0,0.5);
+  transition: box-shadow 0.5s;
+  overflow: hidden;
+}
+
+.phone.compromised {
+  border-color: var(--red);
+  box-shadow: 0 0 60px rgba(255,34,68,0.3), 0 0 20px rgba(255,34,68,0.2), inset 0 0 20px rgba(255,34,68,0.05);
+  animation: phone-breach 1s ease-in-out;
+}
+
+@keyframes phone-breach {
+  0%,100% { box-shadow: 0 0 60px rgba(255,34,68,0.3); }
+  50%      { box-shadow: 0 0 80px rgba(255,34,68,0.6); }
+}
+
+.phone-notch {
+  width: 60px;
+  height: 8px;
+  background: #0a0c12;
+  border-radius: 0 0 8px 8px;
+  margin: 12px auto 0;
+}
+
+.phone-screen {
+  margin: 10px 12px;
+  height: 270px;
+  background: #0a0d14;
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid #1e2430;
+}
+
+.phone-screen-content {
+  padding: 10px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 8px;
+  overflow: hidden;
+}
+
+.ps-app-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  background: #12151e;
+  border-radius: 5px;
+  border: 1px solid #1e2430;
+}
+
+.ps-app-icon { font-size: 14px; }
+
+.ps-app-info { flex: 1; }
+.ps-app-name { color: var(--white); font-size: 8px; font-weight: 600; }
+.ps-app-perms { color: var(--text-dim); font-size: 7px; margin-top: 1px; }
+
+.ps-perm-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 2px;
+  background: var(--text-dim);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+
+.ps-perm-dot.active-loc { background: var(--blue);  box-shadow: 0 0 4px var(--blue); }
+.ps-perm-dot.active-cam { background: var(--red);   box-shadow: 0 0 4px var(--red); }
+.ps-perm-dot.active-con { background: var(--amber); box-shadow: 0 0 4px var(--amber); }
+
+/* Data stream lines from phone */
+.phone-overlay {
+  position: absolute;
+  inset: -60px;
+  pointer-events: none;
+}
+
+.stream-line {
+  position: absolute;
+  background: linear-gradient(90deg, transparent, var(--color), transparent);
+  height: 1px;
+  width: 0;
+  top: 50%;
+  left: 50%;
+  transform-origin: left center;
+  opacity: 0;
+  transition: none;
+}
+
+/* Attack log below phone */
+.attack-log {
+  width: 100%;
+  max-width: 480px;
+  background: #050609;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  height: 180px;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 10px 12px;
+}
+
+.al-line {
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.al-line.loc  { color: var(--blue);   }
+.al-line.cam  { color: var(--red);    }
+.al-line.con  { color: var(--amber);  }
+.al-line.sys  { color: var(--text-dim); }
+.al-line.crit { color: var(--purple); font-weight: 700; }
+.al-line.warn { color: var(--amber);  }
+
+.al-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 10px;
+  background: var(--blue);
+  vertical-align: middle;
+  animation: blink 0.8s step-end infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+/* Combined damage score */
+.damage-score {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 12px 18px;
+  width: 100%;
+  max-width: 480px;
+}
+
+.ds-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-dim); font-family: var(--mono); }
+
+.ds-num {
+  font-size: 32px;
+  font-weight: 800;
+  font-family: var(--mono);
+  color: var(--white);
+  min-width: 50px;
+  text-align: right;
+  transition: color 0.4s;
+}
+
+.ds-num.score-0 { color: var(--text-dim); }
+.ds-num.score-1 { color: var(--green); }
+.ds-num.score-2 { color: var(--amber); text-shadow: 0 0 10px rgba(255,153,0,0.4); }
+.ds-num.score-3 { color: var(--red);   text-shadow: 0 0 15px rgba(255,34,68,0.5); }
+
+.ds-bar-wrap { flex: 1; }
+.ds-bar-track { background: var(--border); border-radius: 3px; height: 8px; overflow: hidden; }
+.ds-bar-fill  { height: 100%; width: 0%; border-radius: 3px; transition: width 0.6s ease, background 0.4s; }
+.ds-desc { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+
+/* ── RIGHT: DAMAGE BOARD ── */
+.right-panel {
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.damage-section {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+  opacity: 0.25;
+  transition: opacity 0.5s, border-color 0.4s, box-shadow 0.4s;
+}
+
+.damage-section.active-loc { opacity: 1; border-color: var(--blue);  box-shadow: 0 0 12px rgba(0,194,255,0.1); }
+.damage-section.active-cam { opacity: 1; border-color: var(--red);   box-shadow: 0 0 12px rgba(255,34,68,0.1); }
+.damage-section.active-con { opacity: 1; border-color: var(--amber); box-shadow: 0 0 12px rgba(255,153,0,0.1); }
+
+.ds-header {
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ds-header.loc { background: rgba(0,194,255,0.06); }
+.ds-header.cam { background: rgba(255,34,68,0.06);  }
+.ds-header.con { background: rgba(255,153,0,0.06);  }
+
+.ds-hicon { font-size: 16px; }
+
+.ds-htitle {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--white);
+  flex: 1;
+}
+
+.ds-hbadge {
+  font-family: var(--mono);
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+
+.ds-hbadge.loc { background: var(--blue-dark); color: var(--blue); border: 1px solid var(--blue-dim); }
+.ds-hbadge.cam { background: var(--red-dark);  color: var(--red);  border: 1px solid var(--red-dim);  }
+.ds-hbadge.con { background: var(--amber-dark);color: var(--amber);border: 1px solid var(--amber-dim);}
+
+.ds-body {
+  padding: 0 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.damage-item {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  opacity: 0;
+  transform: translateX(15px);
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.damage-item.revealed { opacity: 1; transform: translateX(0); }
+
+.di-sev {
+  font-family: var(--mono);
+  font-size: 8px;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 2px;
+  white-space: nowrap;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.di-sev.critical { background: rgba(255,34,68,0.15);  color: var(--red);    border: 1px solid var(--red-dim); }
+.di-sev.high     { background: rgba(255,153,0,0.15);  color: var(--amber);  border: 1px solid var(--amber-dim); }
+.di-sev.medium   { background: rgba(0,194,255,0.1);   color: var(--blue);   border: 1px solid var(--blue-dim); }
+
+.di-content {}
+.di-title { font-size: 12px; font-weight: 600; color: var(--white); margin-bottom: 2px; }
+.di-desc  { font-size: 11px; color: var(--text); line-height: 1.4; }
+
+/* ── FOOTER ── */
+.footer {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  padding: 8px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.footer span { color: var(--blue); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 1000px) {
+  .main-layout { grid-template-columns: 1fr; }
+  .left-panel, .right-panel { border-right: none; border-left: none; border-bottom: 1px solid var(--border); }
+  .phone { width: 150px; height: 280px; }
+  .phone-screen { height: 220px; }
+}
+
+/* Animations */
+@keyframes reveal-in {
+  from { opacity:0; transform:translateY(-6px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.flicker {
+  animation: flicker-anim 0.15s ease-in-out 4;
+}
+
+@keyframes flicker-anim {
+  0%,100% { opacity:1; }
+  50%     { opacity:0.3; }
+}
+
+/* Animated data particles on SVG canvas */
+#particle-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.centre-panel > *:not(#particle-canvas) { position: relative; z-index: 1; }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="header">
+  <div class="header-left">
+    <div class="shield-icon">⚠️</div>
+    <div>
+      <div class="h-title">Smartphone Permission Exploit Simulator</div>
+      <div class="h-sub">Cybersecurity Awareness Training &nbsp;·&nbsp; Mobile Threat Vectors</div>
+    </div>
+  </div>
+  <div class="threat-level">
+    <span class="tl-label">Threat Level:</span>
+    <div class="tl-bar">
+      <div class="tl-seg" id="tlseg1"></div>
+      <div class="tl-seg" id="tlseg2"></div>
+      <div class="tl-seg" id="tlseg3"></div>
+      <div class="tl-seg" id="tlseg4"></div>
+      <div class="tl-seg" id="tlseg5"></div>
+    </div>
+    <span class="tl-text none" id="tlText">NONE</span>
+  </div>
+</header>
+
+<!-- ── MAIN LAYOUT ── -->
+<div class="main-layout">
+
+  <!-- ── LEFT: PERMISSION CONTROLS ── -->
+  <div class="left-panel">
+    <div class="panel-title">📱 App Permission Toggles</div>
+    <div style="font-size:11px; color:var(--text-dim); line-height:1.6;">
+      Toggle permissions ON to simulate a malicious app gaining access. Watch the attack feed and damage board respond in real time.
+    </div>
+
+    <!-- LOCATION -->
+    <div class="perm-card" id="cardLoc">
+      <div class="perm-header" onclick="togglePerm('loc')">
+        <div class="perm-icon">📍</div>
+        <div class="perm-info">
+          <div class="perm-name">Location Access</div>
+          <div class="perm-desc">GPS, cell tower, Wi-Fi positioning</div>
+        </div>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="togLoc" onchange="handlePerm('loc',this.checked)">
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+        </div>
+      </div>
+      <div class="perm-risks">
+        <span class="risk-tag loc">Stalking</span>
+        <span class="risk-tag loc">Pattern Analysis</span>
+        <span class="risk-tag loc">Geo-Fencing</span>
+        <span class="risk-tag loc">Physical Attack</span>
+      </div>
+    </div>
+
+    <!-- CAMERA -->
+    <div class="perm-card" id="cardCam">
+      <div class="perm-header" onclick="togglePerm('cam')">
+        <div class="perm-icon">📷</div>
+        <div class="perm-info">
+          <div class="perm-name">Camera Access</div>
+          <div class="perm-desc">Front & rear camera, microphone</div>
+        </div>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="togCam" onchange="handlePerm('cam',this.checked)">
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+        </div>
+      </div>
+      <div class="perm-risks">
+        <span class="risk-tag cam">Silent Recording</span>
+        <span class="risk-tag cam">Deepfake Material</span>
+        <span class="risk-tag cam">Blackmail</span>
+        <span class="risk-tag cam">Document Theft</span>
+      </div>
+    </div>
+
+    <!-- CONTACTS -->
+    <div class="perm-card" id="cardCon">
+      <div class="perm-header" onclick="togglePerm('con')">
+        <div class="perm-icon">👥</div>
+        <div class="perm-info">
+          <div class="perm-name">Contacts Access</div>
+          <div class="perm-desc">Names, phone numbers, emails, orgs</div>
+        </div>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="togCon" onchange="handlePerm('con',this.checked)">
+            <div class="toggle-track"><div class="toggle-thumb"></div></div>
+          </label>
+        </div>
+      </div>
+      <div class="perm-risks">
+        <span class="risk-tag con">Spear Phishing</span>
+        <span class="risk-tag con">Network Mapping</span>
+        <span class="risk-tag con">SIM Swap</span>
+        <span class="risk-tag con">Impersonation</span>
+      </div>
+    </div>
+
+    <div style="margin-top: 4px; display:flex; flex-direction:column; gap:8px;">
+      <button class="btn-enable-all" onclick="enableAll()">⚡ Enable All (Demo Worst Case)</button>
+      <button class="btn-kill" onclick="killAll()">✕ Revoke All Permissions</button>
+    </div>
+  </div>
+
+  <!-- ── CENTRE: PHONE VIZ + LOG ── -->
+  <div class="centre-panel">
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Phone mockup -->
+    <div class="phone-wrap">
+      <div class="phone" id="phoneDevice">
+        <div class="phone-notch"></div>
+        <div class="phone-screen">
+          <div class="phone-screen-content" id="phoneScreenContent">
+            <div style="color:var(--text-dim); font-size:9px; text-align:center; margin-top:20px;">
+              ── Installed Apps ──
+            </div>
+            <!-- App rows injected by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Damage score -->
+    <div class="damage-score">
+      <div>
+        <div class="ds-label">Active Permissions</div>
+        <div class="ds-num score-0" id="dsNum">0/3</div>
+      </div>
+      <div class="ds-bar-wrap">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <span style="font-size:10px; color:var(--text-dim); font-family:var(--mono);">EXPOSURE LEVEL</span>
+          <span style="font-size:10px; font-family:var(--mono); color:var(--white);" id="dsPercent">0%</span>
+        </div>
+        <div class="ds-bar-track">
+          <div class="ds-bar-fill" id="dsBarFill"></div>
+        </div>
+        <div class="ds-desc" id="dsDesc">No permissions granted. Device is isolated.</div>
+      </div>
+    </div>
+
+    <!-- Attack log -->
+    <div class="attack-log" id="attackLog">
+      <div class="al-line sys">[SYSTEM] Simulation initialised. All permissions revoked.</div>
+      <div class="al-line sys">[SYSTEM] Toggle a permission to begin exploit simulation.</div>
+      <span class="al-cursor"></span>
+    </div>
+
+  </div>
+
+  <!-- ── RIGHT: DAMAGE BOARD ── -->
+  <div class="right-panel">
+    <div class="panel-title">💥 Potential Damage Assessment</div>
+
+    <!-- LOCATION damage section -->
+    <div class="damage-section" id="dmgLoc">
+      <div class="ds-header loc" onclick="toggleSection('loc')">
+        <div class="ds-hicon">📍</div>
+        <div class="ds-htitle">Location Exploitation</div>
+        <div class="ds-hbadge loc">GPS</div>
+      </div>
+      <div class="ds-body" id="bodyLoc">
+        <div class="damage-item" data-delay="0">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Real-Time Physical Stalking</div>
+            <div class="di-desc">Attacker tracks your precise GPS coordinates 24/7, learns your home, office, mosque/church, gym. Can dispatch a physical threat actor to intercept you.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="150">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Movement Pattern Profiling</div>
+            <div class="di-desc">30 days of location history reveals your routine, meeting points, travel corridors. Used to time attacks when you are most vulnerable or alone.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="300">
+          <div class="di-sev high">High</div>
+          <div class="di-content">
+            <div class="di-title">Safe House / Asset Exposure</div>
+            <div class="di-desc">Classified facility locations, safe houses, government building entry/exit patterns, or meeting venues become known to adversaries.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="450">
+          <div class="di-sev high">High</div>
+          <div class="di-content">
+            <div class="di-title">Geo-Fenced Payload Delivery</div>
+            <div class="di-desc">Malware activates only when you enter a specific location — office, airport, conference venue — triggering data exfiltration on cue without raising suspicion.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="600">
+          <div class="di-sev medium">Medium</div>
+          <div class="di-content">
+            <div class="di-title">Social Engineering Enhancement</div>
+            <div class="di-desc">"I know you just left the Central Bank meeting" — location data enables hyper-targeted deception, increasing success rate of vishing attacks by 300%.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CAMERA damage section -->
+    <div class="damage-section" id="dmgCam">
+      <div class="ds-header cam" onclick="toggleSection('cam')">
+        <div class="ds-hicon">📷</div>
+        <div class="ds-htitle">Camera / Microphone Exploitation</div>
+        <div class="ds-hbadge cam">SURVEILLANCE</div>
+      </div>
+      <div class="ds-body" id="bodyCam">
+        <div class="damage-item" data-delay="0">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Silent Video Surveillance</div>
+            <div class="di-desc">Front camera activates without indicator light via exploit. Records you in your bedroom, boardroom, or bathroom. Footage sold on dark web or used for blackmail.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="150">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Classified Meeting Interception</div>
+            <div class="di-desc">Microphone streams audio from cabinet briefings, sensitive negotiations, or security meetings to a remote server in real time. Equivalent to a planted bug.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="300">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Deepfake / Synthetic Media Production</div>
+            <div class="di-desc">Harvested facial images and voice recordings feed AI deepfake engines. Fabricated videos of you authorising payments, making statements, or in compromising scenarios.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="450">
+          <div class="di-sev high">High</div>
+          <div class="di-content">
+            <div class="di-title">Document & Screen Theft</div>
+            <div class="di-desc">Camera photographs documents you hold up, read, or sign. Password entry captured via front camera while you type. Sensitive files photographed on your desk.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="600">
+          <div class="di-sev high">High</div>
+          <div class="di-content">
+            <div class="di-title">Sexual Extortion (Sextortion)</div>
+            <div class="di-desc">Intimate footage used to extort financial payments or force disclosure of state secrets under threat of public release to family, colleagues, or media.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTACTS damage section -->
+    <div class="damage-section" id="dmgCon">
+      <div class="ds-header con" onclick="toggleSection('con')">
+        <div class="ds-hicon">👥</div>
+        <div class="ds-htitle">Contacts Exploitation</div>
+        <div class="ds-hbadge con">SOCIAL</div>
+      </div>
+      <div class="ds-body" id="bodyCon">
+        <div class="damage-item" data-delay="0">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Executive-Level Spear Phishing</div>
+            <div class="di-desc">Attacker knows who your Minister, Permanent Secretary, and banking contacts are. Sends spoofed emails that appear to come from them, bypassing all suspicion filters.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="150">
+          <div class="di-sev critical">Critical</div>
+          <div class="di-content">
+            <div class="di-title">Lateral Network Compromise</div>
+            <div class="di-desc">Your contacts become the next attack surface. Each person in your list is targeted with a fake message "from you," propagating malware across an entire government network.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="300">
+          <div class="di-sev high">High</div>
+          <div class="di-content">
+            <div class="di-title">SIM Swap Attack</div>
+            <div class="di-desc">Knowing your telecoms contact details and identity info, attacker impersonates you to your network provider, takes over your phone number, and intercepts all 2FA codes.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="450">
+          <div class="di-sev high">High</div>
+          <div class="di-content">
+            <div class="di-title">Organisational Structure Mapping</div>
+            <div class="di-desc">Contact job titles, departments, and phone numbers reveal the full internal org chart of your agency — a blueprint for targeted infiltration and chain-of-command attacks.</div>
+          </div>
+        </div>
+        <div class="damage-item" data-delay="600">
+          <div class="di-sev medium">Medium</div>
+          <div class="di-content">
+            <div class="di-title">Relationship-Based Fraud</div>
+            <div class="di-desc">"Emergency wire transfer" scams sent to your spouse, children, or PA using your real name and accurate relationship context. Average loss: ₦2–15 million per incident.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /right-panel -->
+
+</div><!-- /main-layout -->
+
+<!-- ── FOOTER ── -->
+<div class="footer">
+  <div>For Training Purposes Only &nbsp;·&nbsp; No real data is collected or transmitted</div>
+  <div>Key Principle: <span>Every permission granted = a door unlocked for attackers</span></div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   SMARTPHONE PERMISSION EXPLOIT SIMULATOR
+═══════════════════════════════════════════════════ */
+
+// ── State ────────────────────────────────────────
+const perms = { loc: false, cam: false, con: false };
+let logTimers = {};
+let particleInterval = null;
+
+// ── Fake apps shown on phone screen ──────────────
+const fakeApps = [
+  { name: 'FreeVPN Pro',      icon: '🔒', perms: ['loc','cam','con'] },
+  { name: 'FlashLight Ultra', icon: '🔦', perms: ['loc','con'] },
+  { name: 'PDF Scanner',      icon: '📄', perms: ['cam','con'] },
+  { name: 'Weather Now',      icon: '🌤️',  perms: ['loc'] },
+  { name: 'Fun Stickers',     icon: '😀', perms: ['cam','con'] },
+];
+
+function renderPhone() {
+  const sc = document.getElementById('phoneScreenContent');
+  sc.innerHTML = '<div style="color:var(--text-dim); font-size:9px; text-align:center; margin-bottom:4px;">── Installed Apps ──</div>';
+  fakeApps.forEach(app => {
+    const row = document.createElement('div');
+    row.className = 'ps-app-row';
+    const dots = app.perms.map(p => `<span class="ps-perm-dot ${perms[p] ? 'active-' + p : ''}" title="${p}"></span>`).join('');
+    row.innerHTML = `
+      <div class="ps-app-icon">${app.icon}</div>
+      <div class="ps-app-info">
+        <div class="ps-app-name">${app.name}</div>
+        <div class="ps-app-perms">${dots} ${app.perms.join(' · ')}</div>
+      </div>`;
+    sc.appendChild(row);
+  });
+}
+
+renderPhone();
+
+// ── Toggle helpers ────────────────────────────────
+function togglePerm(type) {
+  const chk = document.getElementById('tog' + type.charAt(0).toUpperCase() + type.slice(1));
+  chk.checked = !chk.checked;
+  handlePerm(type, chk.checked);
+}
+
+function handlePerm(type, isOn) {
+  perms[type] = isOn;
+  const card = document.getElementById('card' + type.charAt(0).toUpperCase() + type.slice(1));
+  if (isOn) {
+    card.className = 'perm-card active-' + type;
+    activatePerm(type);
+  } else {
+    card.className = 'perm-card';
+    deactivatePerm(type);
+  }
+  renderPhone();
+  updateTheatre();
+}
+
+function enableAll() {
+  ['loc','cam','con'].forEach(t => {
+    if (!perms[t]) {
+      document.getElementById('tog' + t.charAt(0).toUpperCase() + t.slice(1)).checked = true;
+      handlePerm(t, true);
+    }
+  });
+}
+
+function killAll() {
+  ['loc','cam','con'].forEach(t => {
+    document.getElementById('tog' + t.charAt(0).toUpperCase() + t.slice(1)).checked = false;
+    handlePerm(t, false);
+  });
+  logLine('[SYSTEM] All permissions revoked. Attack surface reduced.', 'sys');
+  logLine('[SYSTEM] Device isolation in progress...', 'sys');
+}
+
+// ── Activate / deactivate ────────────────────────
+function activatePerm(type) {
+  const dmgSection = document.getElementById('dmg' + type.charAt(0).toUpperCase() + type.slice(1));
+  dmgSection.className = 'damage-section active-' + type;
+
+  // Reveal damage items with stagger
+  const items = dmgSection.querySelectorAll('.damage-item');
+  items.forEach((item, i) => {
+    const delay = parseInt(item.dataset.delay || 0);
+    setTimeout(() => { item.classList.add('revealed'); }, delay + 100);
+  });
+
+  // Start log stream
+  startLogStream(type);
+  startParticles();
+}
+
+function deactivatePerm(type) {
+  const dmgSection = document.getElementById('dmg' + type.charAt(0).toUpperCase() + type.slice(1));
+  dmgSection.className = 'damage-section';
+
+  const items = dmgSection.querySelectorAll('.damage-item');
+  items.forEach(item => item.classList.remove('revealed'));
+
+  stopLogStream(type);
+  if (!perms.loc && !perms.cam && !perms.con) stopParticles();
+}
+
+// ── Log system ───────────────────────────────────
+const logMessages = {
+  loc: [
+    '[LOCATION] GPS coordinates acquired: 9.0765° N, 7.3986° E',
+    '[LOCATION] Triangulating position via cell tower BTS-04412...',
+    '[LOCATION] Home address resolved: Asokoro, Abuja',
+    '[LOCATION] Pattern analysis: Mon–Fri departs 07:42, returns 18:30',
+    '[LOCATION] High-value zone detected: Ministry of Finance HQ',
+    '[LOCATION] Uploading 30-day movement history to C2 server...',
+    '[LOCATION] Geo-fence set: alert when target enters airport',
+    '[LOCATION] Location log entry #4,812 transmitted',
+    '[LOCATION] Meeting venue identified: Transcorp Hilton, Abuja',
+    '[LOCATION] Frequent contact zone: CBN Headquarters',
+    '[LOCATION] Nighttime location: Maitama residential zone logged',
+  ],
+  cam: [
+    '[CAMERA] Front camera activated — indicator LED suppressed',
+    '[CAMERA] Capturing facial biometrics for deepfake model...',
+    '[CAMERA] 847 facial images collected at 4K resolution',
+    '[CAMERA] Microphone stream active — ambient audio recording',
+    '[CAMERA] Document photographed: NDA agreement detected',
+    '[CAMERA] Voice print sample 12/50 captured',
+    '[CAMERA] Screen capture: banking app PIN entry observed',
+    '[CAMERA] Uploading 2.3GB video footage to encrypted server',
+    '[CAMERA] Boardroom audio: 47-minute recording logged',
+    '[CAMERA] Password keystrokes: captured via front-cam analysis',
+    '[CAMERA] Deepfake training data threshold reached — model building',
+  ],
+  con: [
+    '[CONTACTS] Harvesting address book: 312 contacts found',
+    '[CONTACTS] VIP identified: State House Chief of Staff',
+    '[CONTACTS] VIP identified: Central Bank Governor — direct line',
+    '[CONTACTS] Mapping org chart: 14 ministry officials found',
+    '[CONTACTS] Exporting contacts to remote DB — 312/312 synced',
+    '[CONTACTS] Spear-phishing templates generated for top 20 contacts',
+    '[CONTACTS] SIM swap target: identified telecoms provider',
+    '[CONTACTS] Lateral attack queued: 312 contact endpoints',
+    '[CONTACTS] Family member identified: spouse mobile confirmed',
+    '[CONTACTS] Relationship graph built: 2nd-degree network = 1,840',
+    '[CONTACTS] Phishing email sent as "Minister Adamu" to 40 targets',
+  ]
+};
+
+let logIdx = { loc: 0, cam: 0, con: 0 };
+
+function startLogStream(type) {
+  if (logTimers[type]) return;
+  const msgs = logMessages[type];
+  // Immediate first message
+  logLine(msgs[logIdx[type] % msgs.length], type);
+  logIdx[type]++;
+  // Ongoing
+  logTimers[type] = setInterval(() => {
+    logLine(msgs[logIdx[type] % msgs.length], type);
+    logIdx[type]++;
+    // Occasional critical alert
+    if (Math.random() < 0.18) {
+      logCritical(type);
+    }
+  }, 1800 + Math.random() * 1200);
+}
+
+function stopLogStream(type) {
+  if (logTimers[type]) {
+    clearInterval(logTimers[type]);
+    logTimers[type] = null;
+  }
+}
+
+const criticals = {
+  loc: [
+    '⚠ ALERT: Target entering restricted government zone — flagged',
+    '⚠ CRITICAL: Physical surveillance team dispatched to coordinates',
+  ],
+  cam: [
+    '⚠ ALERT: Sensitive document in frame — auto-capture triggered',
+    '⚠ CRITICAL: Cabinet-level audio detected — priority exfiltration',
+  ],
+  con: [
+    '⚠ ALERT: Phishing link clicked by contact "DG Budget Office"',
+    '⚠ CRITICAL: SIM swap initiated — 2FA codes now intercepted',
+  ]
+};
+
+function logCritical(type) {
+  const arr = criticals[type];
+  logLine(arr[Math.floor(Math.random() * arr.length)], 'crit');
+}
+
+function logLine(text, cls) {
+  const log = document.getElementById('attackLog');
+  const cur = log.querySelector('.al-cursor');
+  if (cur) cur.remove();
+  const d = document.createElement('div');
+  d.className = 'al-line ' + cls;
+  d.textContent = text;
+  log.appendChild(d);
+  const c = document.createElement('span');
+  c.className = 'al-cursor';
+  c.style.background = cls === 'loc' ? 'var(--blue)' : cls === 'cam' ? 'var(--red)' : cls === 'con' ? 'var(--amber)' : 'var(--text-dim)';
+  log.appendChild(c);
+  log.scrollTop = log.scrollHeight;
+  // Trim
+  const lines = log.querySelectorAll('.al-line');
+  if (lines.length > 80) lines[0].remove();
+}
+
+// ── Threat level & dashboard ─────────────────────
+function updateTheatre() {
+  const count = [perms.loc, perms.cam, perms.con].filter(Boolean).length;
+
+  // Phone state
+  const phone = document.getElementById('phoneDevice');
+  phone.className = count > 0 ? 'phone compromised' : 'phone';
+
+  // Damage score bar
+  const pct = Math.round((count / 3) * 100);
+  const fill = document.getElementById('dsBarFill');
+  const numEl = document.getElementById('dsNum');
+  const pctEl = document.getElementById('dsPercent');
+  const descEl = document.getElementById('dsDesc');
+
+  fill.style.width = pct + '%';
+  numEl.textContent = count + '/3';
+  pctEl.textContent = pct + '%';
+
+  if (count === 0) {
+    fill.style.background = 'var(--text-dim)';
+    numEl.className = 'ds-num score-0';
+    descEl.textContent = 'No permissions granted. Device is isolated.';
+  } else if (count === 1) {
+    fill.style.background = 'linear-gradient(90deg, var(--green-dim), var(--green))';
+    numEl.className = 'ds-num score-1';
+    descEl.textContent = 'Low exposure. Single attack vector open.';
+  } else if (count === 2) {
+    fill.style.background = 'linear-gradient(90deg, var(--amber-dim), var(--amber))';
+    numEl.className = 'ds-num score-2';
+    descEl.textContent = 'High exposure. Cross-correlation attack possible.';
+  } else {
+    fill.style.background = 'linear-gradient(90deg, var(--red-dim), var(--red))';
+    numEl.className = 'ds-num score-3';
+    descEl.textContent = '⚠ MAXIMUM EXPOSURE — Total device compromise. State-level threat.';
+  }
+
+  // Threat level bar
+  const segs = document.querySelectorAll('[id^="tlseg"]');
+  const textEl = document.getElementById('tlText');
+  segs.forEach((s, i) => {
+    s.className = 'tl-seg';
+    if (count === 0) { /* all grey */ }
+    else if (count === 1 && i < 2)  s.classList.add('active-1');
+    else if (count === 2 && i < 4)  s.classList.add('active-2');
+    else if (count === 3)           s.classList.add('active-3');
+  });
+
+  if (count === 0) { textEl.className = 'tl-text none';   textEl.textContent = 'NONE';     }
+  else if (count === 1) { textEl.className = 'tl-text low';    textEl.textContent = 'LOW';      }
+  else if (count === 2) { textEl.className = 'tl-text medium'; textEl.textContent = 'HIGH';     }
+  else                  { textEl.className = 'tl-text high';   textEl.textContent = 'CRITICAL'; }
+}
+
+// ── Canvas particle data streams ─────────────────
+const canvas = document.getElementById('particle-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+let animFrame = null;
+
+function resizeCanvas() {
+  const cp = canvas.parentElement;
+  canvas.width  = cp.offsetWidth;
+  canvas.height = cp.offsetHeight;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function getPhoneCenter() {
+  const pw = document.querySelector('.phone-wrap');
+  const cp = canvas.parentElement;
+  const pr = pw.getBoundingClientRect();
+  const cr = cp.getBoundingClientRect();
+  return {
+    x: pr.left - cr.left + pr.width / 2,
+    y: pr.top  - cr.top  + pr.height / 2
+  };
+}
+
+const PERM_COLORS = { loc: '#00c2ff', cam: '#ff2244', con: '#ff9900' };
+const TARGETS = [
+  { angle: -80,  dist: 220, label: 'C2 SERVER' },
+  { angle: -30,  dist: 200, label: 'DARK WEB' },
+  { angle:  30,  dist: 210, label: 'BOTNET' },
+  { angle:  70,  dist: 230, label: 'ATTACKER' },
+  { angle: 150,  dist: 200, label: 'CLOUD DB' },
+  { angle: 200,  dist: 215, label: 'EXPLOIT KIT' },
+];
+
+function spawnParticle() {
+  const activePerms = Object.entries(perms).filter(([,v]) => v).map(([k]) => k);
+  if (activePerms.length === 0) return;
+  const type = activePerms[Math.floor(Math.random() * activePerms.length)];
+  const target = TARGETS[Math.floor(Math.random() * TARGETS.length)];
+  const center = getPhoneCenter();
+  const rad = (target.angle * Math.PI) / 180;
+  const tx = center.x + Math.cos(rad) * target.dist;
+  const ty = center.y + Math.sin(rad) * target.dist;
+
+  particles.push({
+    x: center.x, y: center.y,
+    tx, ty,
+    color: PERM_COLORS[type],
+    progress: 0,
+    speed: 0.008 + Math.random() * 0.006,
+    size: 2 + Math.random() * 2,
+    trail: [],
+    label: target.label,
+    type
+  });
+}
+
+function drawFrame() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw connecting lines when perms active
+  const activePerms = Object.entries(perms).filter(([,v]) => v).map(([k]) => k);
+  if (activePerms.length > 0) {
+    const center = getPhoneCenter();
+    TARGETS.forEach((t, idx) => {
+      const rad = (t.angle * Math.PI) / 180;
+      const tx = center.x + Math.cos(rad) * t.dist;
+      const ty = center.y + Math.sin(rad) * t.dist;
+      const col = PERM_COLORS[activePerms[idx % activePerms.length]];
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y);
+      ctx.lineTo(tx, ty);
+      ctx.strokeStyle = col + '18';
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+
+      // Node label
+      ctx.font = '9px JetBrains Mono, monospace';
+      ctx.fillStyle = col + 'aa';
+      ctx.fillText(t.label, tx - 20, ty - 6);
+      // Node dot
+      ctx.beginPath();
+      ctx.arc(tx, ty, 3, 0, Math.PI * 2);
+      ctx.fillStyle = col + '55';
+      ctx.fill();
+    });
+  }
+
+  // Particles
+  particles = particles.filter(p => p.progress < 1);
+  particles.forEach(p => {
+    p.progress = Math.min(p.progress + p.speed, 1);
+    const ease = p.progress < 0.5 ? 2 * p.progress * p.progress : -1 + (4 - 2 * p.progress) * p.progress;
+    p.x = lerp(p.x, p.tx, p.speed * 2);
+    p.y = lerp(p.y, p.ty, p.speed * 2);
+
+    const curX = lerpVal(getPhoneCenter().x, p.tx, p.progress);
+    const curY = lerpVal(getPhoneCenter().y, p.ty, p.progress);
+
+    p.trail.push({ x: curX, y: curY });
+    if (p.trail.length > 12) p.trail.shift();
+
+    // Draw trail
+    if (p.trail.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(p.trail[0].x, p.trail[0].y);
+      p.trail.forEach(pt => ctx.lineTo(pt.x, pt.y));
+      ctx.strokeStyle = p.color + '55';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Draw particle
+    ctx.beginPath();
+    ctx.arc(curX, curY, p.size * (1 - p.progress * 0.5), 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 6;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  animFrame = requestAnimationFrame(drawFrame);
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function lerpVal(a, b, t) { return a + (b - a) * t; }
+
+function startParticles() {
+  if (!particleInterval) {
+    particleInterval = setInterval(spawnParticle, 300);
+    if (!animFrame) drawFrame();
+  }
+}
+
+function stopParticles() {
+  clearInterval(particleInterval);
+  particleInterval = null;
+  // Let existing particles finish
+  setTimeout(() => {
+    if (!perms.loc && !perms.cam && !perms.con) {
+      cancelAnimationFrame(animFrame);
+      animFrame = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles = [];
+    }
+  }, 2000);
+}
+
+// ── Collapse damage sections ─────────────────────
+function toggleSection(type) {
+  // No-op: sections auto-activate with permissions
+}
+
+// ── Initial log ──────────────────────────────────
+setTimeout(() => {
+  logLine('[SYSTEM] Ready. All permission toggles are OFF.', 'sys');
+  logLine('[SYSTEM] This simulation demonstrates real attack vectors.', 'sys');
+  logLine('[TIP]    Enable "FreeVPN Pro" permissions to begin.', 'warn');
+}, 800);
+</script>
+</body>
+</html>
